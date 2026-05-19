@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mobil Sudoku</title>
+    <style>
+        :root {
+            --bg-color: #f0f2f5;
+            --board-bg: #ffffff;
+            --text-color: #333333;
+            --primary-color: #4a90e2;
+            --selected-color: #d1e4f9;
+            --highlight-color: #f3f8fe;
+            --error-color: #ff4d4d;
+            --fixed-color: #111111;
+            --user-color: #2b78e4;
+            --border-dark: #333333;
+            --border-light: #cccccc;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 100vh;
+            padding: 10px;
+        }
+
+        header {
+            width: 100%;
+            max-width: 450px;
+            text-align: center;
+            margin-bottom: 5px;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            margin-bottom: 8px;
+            color: #222;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            gap: 5px;
+            margin-bottom: 10px;
+        }
+
+        select, button {
+            padding: 8px 12px;
+            font-size: 0.9rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-light);
+            background-color: white;
+            cursor: pointer;
+            outline: none;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            font-weight: bold;
+        }
+
+        button:active {
+            opacity: 0.9;
+        }
+
+        #sudoku-container {
+            width: 100%;
+            max-width: 450px;
+            aspect-ratio: 1 / 1;
+            background-color: var(--board-bg);
+            border: 3px solid var(--border-dark);
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            grid-template-rows: repeat(9, 1fr);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            font-weight: 500;
+            border: 0.5px solid var(--border-light);
+            cursor: pointer;
+            position: relative;
+        }
+
+        /* 3x3 Blok Sınır Kalınlıkları */
+        .cell:nth-child(3n) { border-right: 2.5px solid var(--border-dark); }
+        .cell:nth-child(9n) { border-right: none; }
+        .cell:nth-child(n+19):nth-child(-n+27),
+        .cell:nth-child(n+46):nth-child(-n+54) { border-bottom: 2.5px solid var(--border-dark); }
+
+        /* Hücre Durum Renkleri */
+        .cell.fixed {
+            color: var(--fixed-color);
+            font-weight: bold;
+        }
+
+        .cell.user-entered {
+            color: var(--user-color);
+        }
+
+        .cell.highlighted {
+            background-color: var(--highlight-color);
+        }
+
+        .cell.selected {
+            background-color: var(--selected-color) !important;
+        }
+
+        .cell.error {
+            background-color: #ffe6e6;
+            color: var(--error-color);
+            font-weight: bold;
+        }
+
+        /* Sayı Tuş Takımı */
+        .keypad {
+            width: 100%;
+            max-width: 450px;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin-top: 15px;
+            margin-bottom: 10px;
+        }
+
+        .key {
+            background-color: white;
+            border: 1px solid var(--border-light);
+            border-radius: 10px;
+            padding: 12px 0;
+            font-size: 1.4rem;
+            font-weight: bold;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .key:active {
+            background-color: var(--selected-color);
+        }
+
+        .key.action-key {
+            background-color: #e2e8f0;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Sudoku</h1>
+        <div class="controls">
+            <select id="difficulty">
+                <option value="easy">Kolay</option>
+                <option value="medium" selected>Orta</option>
+                <option value="hard">Zor</option>
+                <option value="expert">Uzman</option>
+            </select>
+            <button id="btn-clear" style="background-color: #718096;">Temizle</button>
+            <button id="btn-new">Yeni Oyun</button>
+        </div>
+    </header>
+
+    <div id="sudoku-container"></div>
+
+    <div class="keypad">
+        <div class="key" data-val="1">1</div>
+        <div class="key" data-val="2">2</div>
+        <div class="key" data-val="3">3</div>
+        <div class="key" data-val="4">4</div>
+        <div class="key" data-val="5">5</div>
+        <div class="key" data-val="6">6</div>
+        <div class="key" data-val="7">7</div>
+        <div class="key" data-val="8">8</div>
+        <div class="key" data-val="9">9</div>
+        <div class="key action-key" data-val="0">Sil</div>
+    </div>
+
+    <script>
+        const container = document.getElementById('sudoku-container');
+        const difficultySelect = document.getElementById('difficulty');
+        const btnNew = document.getElementById('btn-new');
+        const btnClear = document.getElementById('btn-clear');
+        
+        let solution = [];
+        let board = [];
+        let initialBoard = [];
+        let selectedCell = null;
+
+        // Basit ve geçerli bir tam Sudoku tahtası üretici (Tohum tahta üzerinden karıştırma)
+        function generateFullSudoku() {
+            const base = [
+                [1,2,3, 4,5,6, 7,8,9],
+                [4,5,6, 7,8,9, 1,2,3],
+                [7,8,9, 1,2,3, 4,5,6],
+                [2,3,1, 5,6,4, 8,9,7],
+                [5,6,4, 8,9,7, 2,3,1],
+                [8,9,7, 2,3,1, 5,6,4],
+                [3,1,2, 6,4,5, 9,7,8],
+                [6,4,5, 9,7,8, 3,1,2],
+                [9,7,8, 3,1,2, 6,4,5]
+            ];
+            
+            // Sayıları rastgele eşleştirerek karıştır (1->5, 5->3 gibi)
+            const map = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+            for (let i = map.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [map[i], map[j]] = [map[j], map[i]];
+            }
+            
+            return base.map(row => row.map(val => map[val - 1]));
+        }
+
+        // Seçilen zorluğa göre hücreleri siler
+        function createPuzzle(fullBoard, difficulty) {
+            let attempts = 30;
+            switch(difficulty) {
+                case 'easy': attempts = 35; break;   // Yaklaşık 46 hücre kalır
+                case 'medium': attempts = 45; break; // Yaklaşık 36 hücre kalır
+                case 'hard': attempts = 52; break;   // Yaklaşık 29 hücre kalır
+                case 'expert': attempts = 56; break; // Yaklaşık 25 hücre kalır
+            }
+
+            let puzzle = fullBoard.map(row => [...row]);
+            let count = 0;
+            
+            while (count < attempts) {
+                let row = Math.floor(Math.random() * 9);
+                let col = Math.floor(Math.random() * 9);
+                if (puzzle[row][col] !== 0) {
+                    puzzle[row][col] = 0;
+                    count++;
+                }
+            }
+            return puzzle;
+        }
+
+        function initGame() {
+            const diff = difficultySelect.value;
+            solution = generateFullSudoku();
+            initialBoard = createPuzzle(solution, diff);
+            board = initialBoard.map(row => [...row]);
+            selectedCell = null;
+            renderBoard();
+        }
+
+        function renderBoard() {
+            container.innerHTML = '';
+            for (let r = 0; r < 9; r++) {
+                for (let c = 0; c < 9; c++) {
+                    const cellDiv = document.createElement('div');
+                    cellDiv.classList.add('cell');
+                    cellDiv.dataset.row = r;
+                    cellDiv.dataset.col = c;
+
+                    const val = board[r][c];
+                    if (val !== 0) {
+                        cellDiv.textContent = val;
+                        if (initialBoard[r][c] !== 0) {
+                            cellDiv.classList.add('fixed');
+                        } else {
+                            cellDiv.classList.add('user-entered');
+                            // Hata kontrolü
+                            if (board[r][c] !== solution[r][c]) {
+                                cellDiv.classList.add('error');
+                            }
+                        }
+                    }
+
+                    cellDiv.addEventListener('click', () => selectCell(r, c));
+                    container.appendChild(cellDiv);
+                }
+            }
+            checkWin();
+        }
+
+        function selectCell(row, col) {
+            selectedCell = { row, col };
+            const cells = document.querySelectorAll('.cell');
+            
+            cells.forEach(cell => {
+                cell.classList.remove('selected', 'highlighted');
+                const r = parseInt(cell.dataset.row);
+                const c = parseInt(cell.dataset.col);
+
+                // Aynı satır, sütun veya 3x3 bloğu vurgula
+                const sameBlock = Math.floor(r / 3) === Math.floor(row / 3) && Math.floor(c / 3) === Math.floor(col / 3);
+                if (r === row || c === col || sameBlock) {
+                    cell.classList.add('highlighted');
+                }
+                
+                if (r === row && c === col) {
+                    cell.classList.add('selected');
+                }
+            });
+        }
+
+        function handleInput(num) {
+            if (!selectedCell) return;
+            const { row, col } = selectedCell;
+
+            // Eğer hücre oyunun başında verilen sabit bir hücreyse değiştirilemez
+            if (initialBoard[row][col] !== 0) return;
+
+            board[row][col] = num;
+            renderBoard();
+            
+            // Giriş yapıldıktan sonra seçimi görsel olarak koru
+            selectCell(row, col);
+        }
+
+        function checkWin() {
+            for (let r = 0; r < 9; r++) {
+                for (let c = 0; c < 9; c++) {
+                    if (board[r][c] !== solution[r][c]) return;
+                }
+            }
+            setTimeout(() => {
+                alert('Tebrikler! Sudoku’yu başarıyla çözdünüz. 🎉');
+            }, 200);
+        }
+
+        // Sayı klavyesi dinleyicisi
+        document.querySelectorAll('.key').forEach(key => {
+            key.addEventListener('click', () => {
+                const val = parseInt(key.dataset.val);
+                handleInput(val);
+            });
+        });
+
+        // Fiziksel klavye kullanan cihazlar için (PC/Tablet testleri için kolaylık)
+        document.addEventListener('keydown', (e) => {
+            if (e.key >= '1' && e.key <= '9') {
+                handleInput(parseInt(e.key));
+            } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
+                handleInput(0);
+            }
+        });
+
+        // Temizle butonu (Sadece kullanıcının yazdıklarını siler)
+        btnClear.addEventListener('click', () => {
+            board = initialBoard.map(row => [...row]);
+            selectedCell = null;
+            renderBoard();
+        });
+
+        btnNew.addEventListener('click', initGame);
+        difficultySelect.addEventListener('change', initGame);
+
+        // Oyunu başlat
+        initGame();
+    </script>
+</body>
+</html>
